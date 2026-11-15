@@ -47,6 +47,7 @@ data class CustomCommand(val trigger: String, val command: String, @Transient va
 enum class UserLongClickBehavior {
     MentionsUser,
     OpensPopup,
+    ToggleDefaultHighlightGroup,
 }
 
 enum class VisibleBadges {

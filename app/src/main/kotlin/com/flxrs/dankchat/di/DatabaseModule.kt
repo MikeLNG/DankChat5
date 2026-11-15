@@ -11,6 +11,7 @@ import com.flxrs.dankchat.data.database.dao.MessageIgnoreDao
 import com.flxrs.dankchat.data.database.dao.RecentUploadsDao
 import com.flxrs.dankchat.data.database.dao.UserDisplayDao
 import com.flxrs.dankchat.data.database.dao.UserHighlightDao
+import com.flxrs.dankchat.data.database.dao.UserHighlightGroupDao
 import com.flxrs.dankchat.data.database.dao.UserIgnoreDao
 import org.koin.core.annotation.Module
 import org.koin.core.annotation.Single
@@ -50,6 +51,11 @@ class DatabaseModule {
     fun provideUserHighlightDao(
         database: DankChatDatabase
     ): UserHighlightDao = database.userHighlightDao()
+
+    @Single
+    fun provideUserHighlightGroupDao(
+        database: DankChatDatabase
+    ): UserHighlightGroupDao = database.userHighlightGroupDao()
 
     @Single
     fun provideBadgeHighlightDao(

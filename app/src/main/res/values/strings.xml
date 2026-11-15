@@ -4,6 +4,10 @@
     <string name="app_name_dank">DankChat (Dank)</string>
     <string name="app_name_custom" translatable="false">DankChat Custom</string>
     <string name="app_switch" translatable="false">Switch to app</string>
+    <string name="preference_user_long_click_summary_toggle_group" translatable="false">Regular click opens popup, long click toggles the user in the default highlight group</string>
+    <string name="highlight_group_user_added" translatable="false">%1$s added to %2$s</string>
+    <string name="highlight_group_user_removed" translatable="false">%1$s removed from %2$s</string>
+    <string name="highlight_group_no_default" translatable="false">No default group set</string>
     <string name="preference_stream_extensions_title" translatable="false">Show stream extensions</string>
     <string name="preference_fullscreen_on_stream_start_title" translatable="false">Fullscreen when starting a stream</string>
     <string name="preference_fullscreen_on_stream_start_summary" translatable="false">Turning a stream on with the Stream button also enters fullscreen. Turning it off always leaves fullscreen.</string>

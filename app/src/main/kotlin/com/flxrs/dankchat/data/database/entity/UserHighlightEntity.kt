@@ -17,5 +17,9 @@ data class UserHighlightEntity(
     val createNotification: Boolean = true,
 
     @ColumnInfo(name = "custom_color")
-    val customColor: Int? = null
+    val customColor: Int? = null,
+
+    /** Group this user belongs to; null means ungrouped (uses its own color) */
+    @ColumnInfo(name = "group_id", defaultValue = "NULL")
+    val groupId: Long? = null,
 )

@@ -157,6 +157,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.flxrs.dankchat.preferences.appearance.AppearanceSettingsDataStore
 import com.flxrs.dankchat.preferences.stream.StreamsSettingsDataStore
+import com.flxrs.dankchat.data.repo.UserHighlightGroupsRepository
 import org.koin.android.ext.android.inject
 import org.koin.androidx.viewmodel.ext.android.activityViewModel
 import org.koin.androidx.viewmodel.ext.android.viewModel
@@ -182,6 +183,7 @@ class MainFragment : Fragment() {
     private val toolsSettingsDataStore: ToolsSettingsDataStore by inject()
     private val appearanceSettingsDataStore: AppearanceSettingsDataStore by inject()
     private val streamsSettingsDataStore: StreamsSettingsDataStore by inject()
+    private val userHighlightGroupsRepository: UserHighlightGroupsRepository by inject()
     private val notificationsSettingsDataStore: NotificationsSettingsDataStore by inject()
     private val dankChatPreferences: DankChatPreferenceStore by inject()
     private val navController: NavController by lazy { findNavController() }
@@ -374,6 +376,19 @@ class MainFragment : Fragment() {
             })
         }
         TransitionManager.beginDelayedTransition(root, transition)
+    }
+
+    // Long-press on a chatter (when chosen in Settings > Chat): adds them to the default highlight group or removes them from it
+    fun toggleUserInDefaultHighlightGroup(userName: UserName) {
+        val context = context?.applicationContext ?: return
+        lifecycleScope.launch {
+            val message = when (val result = userHighlightGroupsRepository.toggleInDefaultGroup(userName.value)) {
+                is UserHighlightGroupsRepository.ToggleResult.Added   -> context.getString(R.string.highlight_group_user_added, result.user, result.group)
+                is UserHighlightGroupsRepository.ToggleResult.Removed -> context.getString(R.string.highlight_group_user_removed, result.user, result.group)
+                UserHighlightGroupsRepository.ToggleResult.NoDefaultGroup -> context.getString(R.string.highlight_group_no_default)
+            }
+            Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        }
     }
 
     // The ⋮ button opens a column of text chips, styled like the original 3.11.11 chip menu

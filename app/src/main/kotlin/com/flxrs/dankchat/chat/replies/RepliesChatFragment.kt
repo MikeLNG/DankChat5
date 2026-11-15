@@ -46,7 +46,13 @@ class RepliesChatFragment : ChatFragment() {
 
     override fun onUserClick(targetUserId: UserId?, targetUserName: UserName, targetDisplayName: DisplayName, channel: UserName?, badges: List<Badge>, isLongPress: Boolean) {
         targetUserId ?: return
-        val shouldLongClickMention = chatSettingsDataStore.current().userLongClickBehavior == UserLongClickBehavior.MentionsUser
+        val longClickBehavior = chatSettingsDataStore.current().userLongClickBehavior
+        // Long-press toggles the chatter in the default highlight group; a regular click then opens the popup
+        if (isLongPress && longClickBehavior == UserLongClickBehavior.ToggleDefaultHighlightGroup) {
+            (parentFragment?.parentFragment as? MainFragment)?.toggleUserInDefaultHighlightGroup(targetUserName)
+            return
+        }
+        val shouldLongClickMention = longClickBehavior == UserLongClickBehavior.MentionsUser || longClickBehavior == UserLongClickBehavior.ToggleDefaultHighlightGroup
         val shouldMention = (isLongPress && shouldLongClickMention) || (!isLongPress && !shouldLongClickMention)
 
         when {

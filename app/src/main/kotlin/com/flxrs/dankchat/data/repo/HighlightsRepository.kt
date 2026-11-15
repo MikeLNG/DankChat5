@@ -9,6 +9,8 @@ import com.flxrs.dankchat.data.database.dao.BadgeHighlightDao
 import com.flxrs.dankchat.data.database.dao.BlacklistedUserDao
 import com.flxrs.dankchat.data.database.dao.MessageHighlightDao
 import com.flxrs.dankchat.data.database.dao.UserHighlightDao
+import kotlinx.coroutines.flow.combine
+import com.flxrs.dankchat.data.database.dao.UserHighlightGroupDao
 import com.flxrs.dankchat.data.database.entity.BadgeHighlightEntity
 import com.flxrs.dankchat.data.database.entity.BlacklistedUserEntity
 import com.flxrs.dankchat.data.database.entity.MessageHighlightEntity
@@ -42,6 +44,7 @@ import org.koin.core.annotation.Single
 class HighlightsRepository(
     private val messageHighlightDao: MessageHighlightDao,
     private val userHighlightDao: UserHighlightDao,
+    private val userHighlightGroupDao: UserHighlightGroupDao,
     private val badgeHighlightDao: BadgeHighlightDao,
     private val blacklistedUserDao: BlacklistedUserDao,
     private val preferences: DankChatPreferenceStore,
@@ -67,9 +70,19 @@ class HighlightsRepository(
     private val validMessageHighlights = messageHighlights
         .map { highlights -> highlights.filter { it.enabled && (it.type != MessageHighlightEntityType.Custom || it.pattern.isNotBlank()) } }
         .stateIn(coroutineScope, SharingStarted.Eagerly, emptyList())
-    private val validUserHighlights = userHighlights
-        .map { highlights -> highlights.filter { it.enabled && it.username.isNotBlank() } }
-        .stateIn(coroutineScope, SharingStarted.Eagerly, emptyList())
+    /** Highlighted users with their resolved color: a member's group color wins over its own color */
+    data class ResolvedUserHighlight(val username: String, val color: Int?)
+
+    val userHighlightGroups = userHighlightGroupDao.getGroupsFlow().stateIn(coroutineScope, SharingStarted.Eagerly, emptyList())
+    private val validUserHighlights = combine(userHighlights, userHighlightGroups) { highlights, groups ->
+        val groupColors = groups.associate { it.id to it.color }
+        highlights
+            .filter { it.username.isNotBlank() }
+            .map { ResolvedUserHighlight(it.username, it.groupId?.let(groupColors::get) ?: it.customColor) }
+    }.stateIn(coroutineScope, SharingStarted.Eagerly, emptyList())
+
+    /** Emits whenever user highlights or groups change, so messages already in chat can be recolored */
+    val userHighlightChanges = validUserHighlights
     private val validBadgeHighlights = badgeHighlights
         .map { highlights -> highlights.filter { it.enabled && it.badgeName.isNotBlank() } }
         .stateIn(coroutineScope, SharingStarted.Eagerly, emptyList())
@@ -77,12 +90,17 @@ class HighlightsRepository(
         .map { highlights -> highlights.filter { it.enabled && it.username.isNotBlank() } }
         .stateIn(coroutineScope, SharingStarted.Eagerly, emptyList())
 
-    suspend fun calculateHighlightState(message: Message): Message {
+    suspend fun calculateHighlightState(message: Message): Message = when (message) {
+        is WhisperMessage -> message.calculateHighlightState()
+        else              -> recalculateHighlightState(message)
+    }
+
+    /** Recalculates highlights of messages already in chat; whispers don't use user highlights, so they stay as they are */
+    fun recalculateHighlightState(message: Message): Message {
         return when (message) {
             is UserNoticeMessage      -> message.calculateHighlightState()
             is PointRedemptionMessage -> message.calculateHighlightState()
             is PrivMessage            -> message.calculateHighlightState()
-            is WhisperMessage         -> message.calculateHighlightState()
             else                      -> message
         }
     }
@@ -297,10 +315,10 @@ class HighlightsRepository(
                     }
                 }
 
+            // Highlighted users only color the message (no notifications)
             userHighlights.forEach {
                 if (name.matches(it.username)) {
-                    add(Highlight(HighlightType.Custom, it.customColor))
-                    addNotificationHighlightIfEnabled(it)
+                    add(Highlight(HighlightType.Custom, it.color))
                 }
             }
             badgeHighlights.forEach { highlight ->

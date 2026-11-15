@@ -157,10 +157,7 @@ class HighlightsViewModel(
             blankEntities.forEach { highlightsRepository.removeMessageHighlight(it) }
         }
 
-        filterUserHighlights(userHighlightItems).let { (blankEntities, entities) ->
-            highlightsRepository.updateUserHighlights(entities)
-            blankEntities.forEach { highlightsRepository.removeUserHighlight(it) }
-        }
+        // User highlights (and their groups) are saved immediately by the Users tab, see UserHighlightGroupsTab
 
         filterBadgeHighlights(badgeHighlightItems).let { (blankEntities, entities) ->
             highlightsRepository.updateBadgeHighlights(entities)

@@ -70,6 +70,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -137,6 +138,10 @@ class ChatRepository(
     private val scrollBackLength get() = scrollBackLengthFlow.value
 
     init {
+        // Recolor messages already in chat when highlighted users or groups change
+        scope.launch {
+            highlightsRepository.userHighlightChanges.drop(1).collect { recalculateHighlights() }
+        }
         scope.launch {
             readConnection.messages.collect { event ->
                 when (event) {
@@ -293,6 +298,14 @@ class ChatRepository(
             else                                               -> messages[channel]?.update { current ->
                 val message = SystemMessageType.NoHistoryLoaded.toChatItem()
                 listOf(message).addAndLimit(current, scrollBackLength, ::onMessageRemoved, checkForDuplications = true)
+            }
+        }
+    }
+
+    private suspend fun recalculateHighlights() = withContext(Dispatchers.Default) {
+        messages.values.forEach { flow ->
+            flow.update { items ->
+                items.map { it.copy(tag = it.tag + 1, message = highlightsRepository.recalculateHighlightState(it.message)) }
             }
         }
     }

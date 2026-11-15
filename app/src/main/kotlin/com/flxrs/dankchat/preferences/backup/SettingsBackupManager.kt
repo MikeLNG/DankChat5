@@ -6,6 +6,7 @@ import com.flxrs.dankchat.data.database.dao.MessageHighlightDao
 import com.flxrs.dankchat.data.database.dao.MessageIgnoreDao
 import com.flxrs.dankchat.data.database.dao.UserDisplayDao
 import com.flxrs.dankchat.data.database.dao.UserHighlightDao
+import com.flxrs.dankchat.data.database.dao.UserHighlightGroupDao
 import com.flxrs.dankchat.data.database.dao.UserIgnoreDao
 import com.flxrs.dankchat.data.database.entity.BadgeHighlightEntity
 import com.flxrs.dankchat.data.database.entity.BlacklistedUserEntity
@@ -13,6 +14,7 @@ import com.flxrs.dankchat.data.database.entity.MessageHighlightEntity
 import com.flxrs.dankchat.data.database.entity.MessageIgnoreEntity
 import com.flxrs.dankchat.data.database.entity.UserDisplayEntity
 import com.flxrs.dankchat.data.database.entity.UserHighlightEntity
+import com.flxrs.dankchat.data.database.entity.UserHighlightGroupEntity
 import com.flxrs.dankchat.data.database.entity.UserIgnoreEntity
 import com.flxrs.dankchat.data.toUserNames
 import com.flxrs.dankchat.preferences.DankChatPreferenceStore
@@ -51,6 +53,7 @@ data class SettingsBackup(
     val channelRenames: String? = null,
     val messageHighlights: List<MessageHighlightEntity>? = null,
     val userHighlights: List<UserHighlightEntity>? = null,
+    val userHighlightGroups: List<UserHighlightGroupEntity>? = null,
     val badgeHighlights: List<BadgeHighlightEntity>? = null,
     val blacklistedUsers: List<BlacklistedUserEntity>? = null,
     val messageIgnores: List<MessageIgnoreEntity>? = null,
@@ -73,6 +76,7 @@ class SettingsBackupManager(
     private val developerSettingsDataStore: DeveloperSettingsDataStore,
     private val messageHighlightDao: MessageHighlightDao,
     private val userHighlightDao: UserHighlightDao,
+    private val userHighlightGroupDao: UserHighlightGroupDao,
     private val badgeHighlightDao: BadgeHighlightDao,
     private val blacklistedUserDao: BlacklistedUserDao,
     private val messageIgnoreDao: MessageIgnoreDao,
@@ -100,6 +104,7 @@ class SettingsBackupManager(
             channelRenames = preferenceStore.channelRenamesJson,
             messageHighlights = messageHighlightDao.getMessageHighlights(),
             userHighlights = userHighlightDao.getUserHighlights(),
+            userHighlightGroups = userHighlightGroupDao.getGroups(),
             badgeHighlights = badgeHighlightDao.getBadgeHighlights(),
             blacklistedUsers = blacklistedUserDao.getBlacklistedUserFlow().first(),
             messageIgnores = messageIgnoreDao.getMessageIgnores(),
@@ -127,6 +132,11 @@ class SettingsBackupManager(
         backup.messageHighlights?.let {
             messageHighlightDao.deleteAllHighlights()
             messageHighlightDao.addHighlights(it)
+        }
+        // Groups first, so the users' group links point at existing groups
+        backup.userHighlightGroups?.let {
+            userHighlightGroupDao.deleteAll()
+            userHighlightGroupDao.upsertAll(it)
         }
         backup.userHighlights?.let {
             userHighlightDao.deleteAllHighlights()

@@ -202,7 +202,7 @@ private fun HighlightsScreen(
             )
         },
         floatingActionButton = {
-            if (!WindowInsets.isImeVisible) {
+            if (!WindowInsets.isImeVisible && currentTab != HighlightsTab.Users) {
                 ExtendedFloatingActionButton(
                     text = { Text(stringResource(R.string.multi_entry_add_entry)) },
                     icon = { Icon(imageVector = Icons.Default.Add, contentDescription = stringResource(R.string.multi_entry_add_entry)) },
@@ -273,20 +273,8 @@ private fun HighlightsScreen(
                         )
                     }
 
-                    HighlightsTab.Users            -> HighlightsList(
-                        highlights = userHighlights,
-                        listState = listState,
-                    ) { idx, item ->
-                        UserHighlightItem(
-                            item = item,
-                            onChanged = { userHighlights[idx] = it },
-                            onRemove = { onRemove(userHighlights[idx]) },
-                            modifier = Modifier.animateItem(
-                                fadeInSpec = null,
-                                fadeOutSpec = null,
-                            ),
-                        )
-                    }
+                    // Highlighted users with groups (saved immediately, has its own buttons)
+                    HighlightsTab.Users            -> UserHighlightGroupsTab()
 
                     HighlightsTab.Badges           -> HighlightsList(
                         highlights = badgeHighlights,

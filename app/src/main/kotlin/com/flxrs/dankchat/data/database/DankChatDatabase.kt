@@ -11,7 +11,7 @@ import com.flxrs.dankchat.data.database.dao.*
 import com.flxrs.dankchat.data.database.entity.*
 
 @Database(
-    version = 7,
+    version = 8,
     entities = [
         BadgeHighlightEntity::class,
         EmoteUsageEntity::class,
@@ -22,6 +22,7 @@ import com.flxrs.dankchat.data.database.entity.*
         UserIgnoreEntity::class,
         BlacklistedUserEntity::class,
         UserDisplayEntity::class,
+        UserHighlightGroupEntity::class,
     ],
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -29,6 +30,7 @@ import com.flxrs.dankchat.data.database.entity.*
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8),
     ],
     exportSchema = true,
 )
@@ -38,6 +40,7 @@ abstract class DankChatDatabase : RoomDatabase() {
     abstract fun emoteUsageDao(): EmoteUsageDao
     abstract fun recentUploadsDao(): RecentUploadsDao
     abstract fun userDisplayDao(): UserDisplayDao
+    abstract fun userHighlightGroupDao(): UserHighlightGroupDao
     abstract fun messageHighlightDao(): MessageHighlightDao
     abstract fun userHighlightDao(): UserHighlightDao
     abstract fun userIgnoreDao(): UserIgnoreDao

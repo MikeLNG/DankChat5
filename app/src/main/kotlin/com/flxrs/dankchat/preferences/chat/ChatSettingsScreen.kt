@@ -236,7 +236,8 @@ private fun GeneralCategory(
 
         val longClickSummaryOn = stringResource(R.string.preference_user_long_click_summary_on)
         val longClickSummaryOff = stringResource(R.string.preference_user_long_click_summary_off)
-        val longClickEntries = remember { listOf(longClickSummaryOn, longClickSummaryOff).toImmutableList() }
+        val longClickToggleGroup = stringResource(R.string.preference_user_long_click_summary_toggle_group)
+        val longClickEntries = remember { listOf(longClickSummaryOn, longClickSummaryOff, longClickToggleGroup).toImmutableList() }
         PreferenceListDialog(
             title = stringResource(R.string.preference_user_long_click_title),
             summary = longClickEntries[userLongClickBehavior.ordinal],
