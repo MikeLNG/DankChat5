@@ -15,11 +15,14 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import android.widget.CheckBox
 import com.flxrs.dankchat.R
 import com.flxrs.dankchat.chat.ChatFragment
 import com.flxrs.dankchat.data.UserName
 import com.flxrs.dankchat.data.toUserName
-import com.flxrs.dankchat.main.stream.StreamWebView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
@@ -27,7 +30,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
  * Experimental (DankChat Dual): two streams at once, each with its own chat underneath.
  *
  * A full-screen layer over the main screen (forced landscape, system bars hidden): left half is
- * Stream 1 (Twitch's web player on top, 16:9) with its normal DankChat chat underneath, right
+ * Stream 1 (a native player, [DualPlayer], on top, 16:9) with its normal DankChat chat underneath, right
  * half is Stream 2 the same way. The chats are ordinary [ChatFragment]s hosted by MainFragment,
  * so user highlights, highlight groups and the other highlight types apply. No message box.
  * Back closes it. Everything under the layer is hidden so only the two chats are drawn.
@@ -37,7 +40,7 @@ class DualStream(private val host: Fragment, private val root: () -> ViewGroup?,
     var channels: Pair<UserName, UserName>? = null
         private set
     private var overlay: View? = null
-    private val players = mutableListOf<StreamWebView>()
+    private val players = mutableListOf<DualPlayer>()
     private var hiddenViews: List<View> = emptyList()
 
     private val backCallback = object : OnBackPressedCallback(false) {
@@ -49,6 +52,11 @@ class DualStream(private val host: Fragment, private val root: () -> ViewGroup?,
     /** Call at the end of the host's onViewCreated: re-opens after a rotation, registers Back. */
     fun onViewCreated(savedInstanceState: Bundle?) {
         host.requireActivity().onBackPressedDispatcher.addCallback(host.viewLifecycleOwner, backCallback)
+        // In the background the players stop; back in front they reconnect at live.
+        host.viewLifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) = players.forEach { it.stop() }
+            override fun onStart(owner: LifecycleOwner) = players.forEach { it.start() }
+        })
         val first = savedInstanceState?.getString(STATE_FIRST)?.toUserName()
         val second = savedInstanceState?.getString(STATE_SECOND)?.toUserName()
         if (first != null && second != null) open(first, second)
@@ -63,7 +71,7 @@ class DualStream(private val host: Fragment, private val root: () -> ViewGroup?,
 
     /** The host's view goes away (rotation, navigation): drop the players, keep [channels]. */
     fun onDestroyView() {
-        players.forEach { it.destroyPlayer() }
+        players.forEach { it.release() }
         players.clear()
         overlay = null
         hiddenViews = emptyList()
@@ -77,8 +85,21 @@ class DualStream(private val host: Fragment, private val root: () -> ViewGroup?,
             return
         }
         val order = mutableListOf<Int>()
+        val drawing = CheckBox(context).apply {
+            text = "Alternative video drawing (for testing)"
+            isChecked = DualSettings.alternativeDrawing(context)
+            setOnCheckedChangeListener { _, checked -> DualSettings.setAlternativeDrawing(context, checked) }
+            val pad = (20 * context.resources.displayMetrics.density).toInt()
+            setPadding(pad / 2, 0, 0, 0)
+        }
         MaterialAlertDialogBuilder(context)
             .setTitle("Dual Stream: pick two channels")
+            .setView(FrameLayout(context).apply {
+                val pad = (20 * context.resources.displayMetrics.density).toInt()
+                setPadding(pad, 0, pad, 0)
+                addView(drawing)
+            })
+            .setNeutralButton("Proxies…") { _, _ -> DualSettings.showProxyEditor(context) }
             .setMultiChoiceItems(channelList.map { it.value }.toTypedArray(), BooleanArray(channelList.size)) { _, which, checked ->
                 if (checked) order += which else order -= which
             }
@@ -143,10 +164,10 @@ class DualStream(private val host: Fragment, private val root: () -> ViewGroup?,
     /** One side: the player on top (16:9, full width) and the chat underneath. */
     private fun column(context: Context, channel: UserName, chatId: Int): View {
         val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val player = StreamWebView(context).apply { setStream(channel) }
+        val player = DualPlayer(context, channel.value, host.viewLifecycleOwner.lifecycleScope, DualSettings.alternativeDrawing(context))
         players += player
         val frame = Ratio16x9(context).apply { setBackgroundColor(Color.BLACK) }
-        frame.addView(player, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        frame.addView(player.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         column.addView(frame, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         column.addView(FrameLayout(context).apply {
             id = chatId
@@ -165,7 +186,7 @@ class DualStream(private val host: Fragment, private val root: () -> ViewGroup?,
             listOf(R.id.dual_chat_1, R.id.dual_chat_2).forEach { id -> manager.findFragmentById(id)?.let { transaction.remove(it) } }
             transaction.commitNow()
         }
-        players.forEach { it.destroyPlayer() }
+        players.forEach { it.release() }
         players.clear()
         overlay?.let { (it.parent as? ViewGroup)?.removeView(it) }
         overlay = null
@@ -173,12 +194,6 @@ class DualStream(private val host: Fragment, private val root: () -> ViewGroup?,
         hiddenViews = emptyList()
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).show(WindowInsetsCompat.Type.systemBars())
         activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    }
-
-    private fun StreamWebView.destroyPlayer() {
-        stopLoading()
-        (parent as? ViewGroup)?.removeView(this)
-        destroy()
     }
 
     /** Full width, height = width * 9 / 16. */
