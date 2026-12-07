@@ -78,7 +78,6 @@ android {
         create("dual") {
             initWith(getByName("release"))
             applicationIdSuffix = ".dual"
-            versionNameSuffix = "-dual"
             manifestPlaceholders["applicationLabel"] = "DankChat Dual"
             signingConfig = signingConfigs.create("dual") {
                 storeFile = file("keystore-dual/dual.jks")
