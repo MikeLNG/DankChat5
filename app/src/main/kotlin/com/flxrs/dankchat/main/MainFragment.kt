@@ -190,6 +190,13 @@ class MainFragment : Fragment() {
     private var bindingRef: MainFragmentBinding? = null
     private val binding get() = bindingRef!!
 
+    // Experimental (DankChat Dual): two streams with their chats, over the main screen
+    private val dualStream = com.flxrs.dankchat.main.dual.DualStream(
+        host = this,
+        root = { bindingRef?.root as? ViewGroup },
+        hidden = { listOfNotNull(bindingRef?.coordinator, bindingRef?.inputLayout, bindingRef?.fullscreenHintText) },
+    )
+
     private var inputBottomSheetBehavior: BottomSheetBehavior<FragmentContainerView>? = null
     private var fullscreenBottomSheetBehavior: BottomSheetBehavior<FragmentContainerView>? = null
     private val onBackPressedCallback = object : OnBackPressedCallback(false) {
@@ -294,6 +301,7 @@ class MainFragment : Fragment() {
                 R.id.menu_report_channel           -> reportChannel()
                 R.id.menu_block_channel            -> blockChannel()
                 R.id.menu_manage                   -> openManageChannelsDialog()
+                R.id.menu_dual_stream              -> openDualStream()
                 R.id.menu_reload_emotes            -> reloadEmotes()
                 R.id.menu_choose_media             -> showExternalHostingUploadDialogIfNotAcknowledged { requestGalleryMedia.launch(PickVisualMediaRequest(PickVisualMedia.ImageAndVideo)) }
                 R.id.menu_capture_image            -> startCameraCapture()
@@ -891,6 +899,7 @@ class MainFragment : Fragment() {
                 }
             }
         }
+        dualStream.onViewCreated(savedInstanceState) // Experimental (DankChat Dual)
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
@@ -907,6 +916,7 @@ class MainFragment : Fragment() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        dualStream.onSaveInstanceState(outState)
         outState.putString(CURRENT_STREAM_STATE, mainViewModel.currentStreamedChannel.value?.value)
     }
 
@@ -979,7 +989,18 @@ class MainFragment : Fragment() {
         }
     }
 
+    /** Experimental (DankChat Dual): pick two open channels and watch both, chats underneath. */
+    private fun openDualStream() {
+        val channels = (0 until tabAdapter.itemCount).mapNotNull { tabAdapter[it] }
+        dualStream.pick(channels) { first, second ->
+            closeInputSheets()
+            mainViewModel.setCurrentStream(null)
+            dualStream.open(first, second)
+        }
+    }
+
     override fun onDestroyView() {
+        dualStream.onDestroyView()
         binding.tabs.removeOnTabSelectedListener(tabSelectionListener)
         binding.tabs.removeOnTabSelectedListener(liveTabColorListener)
         binding.chatViewpager.unregisterOnPageChangeCallback(pageChangeCallback)

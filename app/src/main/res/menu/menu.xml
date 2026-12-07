@@ -26,6 +26,10 @@
         app:showAsAction="never" />
 
     <item
+        android:id="@id/menu_dual_stream"
+        android:title="Dual Stream"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_manage"
         android:title="@string/manage_channels"
         app:showAsAction="never" />

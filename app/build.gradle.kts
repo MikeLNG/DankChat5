@@ -73,6 +73,20 @@ android {
             manifestPlaceholders["applicationLabel"] = "@string/app_name_custom"
             applicationIdSuffix = ".custom"
         }
+        // Experimental (DankChat Dual): a separate, optimised app (com.flxrs.dankchat.dual) for the
+        // Dual Stream test; installs next to every other DankChat build.
+        create("dual") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dual"
+            versionNameSuffix = "-dual"
+            manifestPlaceholders["applicationLabel"] = "DankChat Dual"
+            signingConfig = signingConfigs.create("dual") {
+                storeFile = file("keystore-dual/dual.jks")
+                storePassword = "dankdual"
+                keyAlias = "dual"
+                keyPassword = "dankdual"
+            }
+        }
         create("dank") {
             initWith(getByName("debug"))
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

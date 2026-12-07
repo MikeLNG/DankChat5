@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Experimental (DankChat Dual): Dual Stream views -->
+<resources>
+    <item name="dual_overlay" type="id" />
+    <item name="dual_chat_1" type="id" />
+    <item name="dual_chat_2" type="id" />
+    <item name="menu_dual_stream" type="id" />
+</resources>
